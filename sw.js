@@ -1,5 +1,5 @@
-// Bump this name whenever you ship changes, so phones pick up the update.
-const CACHE = "wdip-v7";
+// Bump this name whenever you ship changes (not required for updates, but it clears old copies).
+const CACHE = "wdip-v8";
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 const SHELL = [
   "./",
@@ -11,6 +11,8 @@ const SHELL = [
   SDK + "firebase-app.js",
   SDK + "firebase-firestore.js"
 ];
+// How long to wait for GitHub before falling back to the copy saved on the phone.
+const NETWORK_WAIT_MS = 4000;
 
 self.addEventListener("install", (event) => {
   // cache:"reload" skips the browser's normal cache, so an update gets the newest files.
@@ -35,8 +37,9 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
+  const sameSite = url.origin === self.location.origin;
   // Only app files and the Firebase code. Firestore's own traffic is left alone.
-  if (url.origin !== self.location.origin && url.hostname !== "www.gstatic.com") return;
+  if (!sameSite && url.hostname !== "www.gstatic.com") return;
 
   // Every page load uses the same saved copy of the app, whatever the address looks like.
   const key = req.mode === "navigate" ? "index.html" : req;
@@ -44,16 +47,22 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(key, { ignoreVary: true });
-      const network = fetch(req).then(async (res) => {
+
+      // The Firebase code never changes for a given version number, so the saved copy is always fine.
+      if (!sameSite && cached) return cached;
+
+      // App files: get the newest copy from GitHub when online, so every open shows the latest version.
+      const network = fetch(req, { cache: "no-cache" }).then(async (res) => {
         if (res.ok && res.type !== "opaque") await cache.put(key, res.clone());
         return res;
       });
-      if (cached) {
-        // Answer instantly from the phone, and refresh the saved copy in the background.
-        event.waitUntil(network.catch(() => {}));
-        return cached;
-      }
-      return network;
+      if (!cached) return network;
+
+      // Offline or a very slow connection: use the copy saved on the phone.
+      const timeout = new Promise((resolve) => setTimeout(() => resolve(cached), NETWORK_WAIT_MS));
+      event.waitUntil(network.catch(() => {}));
+      const fresh = network.then((res) => (res.ok ? res : cached), () => cached);
+      return Promise.race([fresh, timeout]);
     })
   );
 });

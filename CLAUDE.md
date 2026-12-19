@@ -16,7 +16,7 @@ A small app that tracks household items and which location each one is in (for e
 ## Files
 - `index.html`: the whole app. The original code calls `db.doc(path).set()/delete()` and `db.collection(name).onSnapshot()`. That call shape is kept, and an adapter in a `<script type="module">` maps it to Firestore (SDK 10.12.2, loaded from `www.gstatic.com`). Writes resolve immediately so the UI never waits on the server while offline. The status pill shows "Synced" or "Offline: saved on this phone".
 - `firebase-config.js`: sets `window.FIREBASE_CONFIG`. It may still contain `PASTE_..._HERE` placeholders that the owner must replace with their Firebase web-app settings. These values are not secret, but do not invent them.
-- `sw.js`: service worker with a precached app shell and stale-while-revalidate caching for same-origin files and `www.gstatic.com`. Cache name is `wdip-v1`. Bump it when shipping changes so phones pick up updates.
+- `sw.js`: service worker with a precached app shell. App files are network-first (newest copy from GitHub when online, saved copy after 4 seconds or offline), so every device shows the latest version on the first open after a push. Firebase SDK files from `www.gstatic.com` are cache-first. Bumping the cache name is optional; it clears old copies.
 - `manifest.webmanifest`, `icon-192.png`, `icon-512.png`: PWA install metadata and icons.
 
 ## Firestore rules (published in the Firebase console, not stored in this repo)
