@@ -13,6 +13,9 @@ A small app that tracks household items and which location each one is in (for e
 - **Install method:** Chrome on Android, "Install app" or "Add to Home screen".
 - **No build step.** Plain static files, vanilla JS, no framework or bundler.
 
+## Areas (Dec 2026)
+Areas (Garage, Trailer) group locations. Four tabs: Find, Items, Areas, Locations. Each area is a record in the `locations` collection with `type:"area"` and id `area_<id>`, so the Firestore rules are unchanged. Garage and Trailer are built in (`STD`); removing one saves `removed:true`. A location with no `area` field counts as Garage if its name contains "wood", otherwise Trailer.
+
 ## Files
 - `index.html`: the whole app. The original code calls `db.doc(path).set()/delete()` and `db.collection(name).onSnapshot()`. That call shape is kept, and an adapter in a `<script type="module">` maps it to Firestore (SDK 10.12.2, loaded from `www.gstatic.com`). Writes resolve immediately so the UI never waits on the server while offline. The status pill shows "Synced" or "Offline: saved on this phone".
 - `firebase-config.js`: sets `window.FIREBASE_CONFIG`. It may still contain `PASTE_..._HERE` placeholders that the owner must replace with their Firebase web-app settings. These values are not secret, but do not invent them.
