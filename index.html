@@ -31,7 +31,7 @@ input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-ra
 button{cursor:pointer;border:1px solid var(--line);background:var(--surface);padding:9px 14px;border-radius:8px}
 button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.add{display:grid;gap:6px;grid-template-columns:minmax(0,1fr) 80px auto;margin-bottom:6px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.add{display:grid;gap:6px;grid-template-columns:minmax(0,1fr) 80px;margin-bottom:6px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
 .tabs{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap}
 .tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .loc{background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-bottom:12px;overflow:hidden}
@@ -73,16 +73,27 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .grp{flex:1 0 100%;font-weight:700;margin-top:4px}
 .ar{font-size:12px;color:var(--muted);padding-left:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [hidden]{display:none!important}
-.nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0 0 10px;border-bottom:2px solid var(--accent)}
-.nav button{padding:4px 2px;font-size:16px;border-radius:8px 8px 0 0;border-bottom:0}
+.nav{display:flex;gap:4px;margin:0 0 10px;border-bottom:2px solid var(--accent)}
+.nav button{flex:1 1 auto;padding:4px 2px;font-size:16px;border-radius:8px 8px 0 0;border-bottom:0}
 .nav button[aria-current]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
 #pAreas,#pLocs{margin-top:0}
 .fld{display:block;font-size:14px;color:var(--muted);margin-bottom:10px}.fld select{color:var(--ink);font-size:17px}
 #itemNote{margin:2px 0 10px}
+.note input{color:var(--ink)}
+.err{color:var(--warn);font-size:14px;margin-top:4px}
+#pExp table{width:100%;border-collapse:collapse;line-height:1.3;font-size:15px}
+#pExp th{font-size:13px;text-align:left;color:var(--muted);background:var(--chip)}
+#pExp th,#pExp td{padding:8px 6px;vertical-align:top;overflow-wrap:anywhere}
+#pExp td{border-top:1px solid var(--line)}
+#pExp th:nth-child(2),#pExp td:nth-child(2){text-align:center;overflow-wrap:normal}
+#pExp td:nth-child(3){white-space:nowrap;overflow-wrap:normal;font-variant-numeric:tabular-nums}
+#pExp td:first-child{font-weight:600}
+#pExp tr:nth-child(even) td{background:color-mix(in srgb,var(--chip) 50%,transparent)}
+#pExp .past td:nth-child(3){color:var(--warn);font-weight:700}#pExp .past small{display:block}
 button,select,input{min-height:44px}
 .add input,.add select,.add button,.bar input,.bar button,.tabs button,#pickWrap select{min-height:36px;padding:4px 10px}
 .chip button{min-height:36px;min-width:36px}
-@media(max-width:640px){body{font-size:17px}.add{grid-template-columns:minmax(0,1fr) 56px auto;gap:6px;padding:8px}.add input,.add select,.add button{padding:4px 6px;font-size:15px;min-width:0}.item{gap:4px;padding:1px 6px}.item{grid-template-columns:minmax(0,1fr) 84px auto}.item.mv{grid-template-columns:minmax(0,1fr) 84px minmax(0,6em) auto}.item.hd{padding:5px 6px}.item .del{padding:2px 8px}.del .full{display:none}.del .short{display:inline}.qc button{width:26px}}
+@media(max-width:640px){body{font-size:17px}.add{grid-template-columns:minmax(0,1fr) 64px;gap:6px;padding:8px}.add input,.add select,.add button{padding:4px 6px;font-size:15px;min-width:0}.item{gap:4px;padding:1px 6px}.item{grid-template-columns:minmax(0,1fr) 84px auto}.item.mv{grid-template-columns:minmax(0,1fr) 84px minmax(0,6em) auto}.item.hd{padding:5px 6px}.item .del{padding:2px 8px}.del .full{display:none}.del .short{display:inline}.qc button{width:26px}}
 .setup h1{font-size:28px;margin:8px 0 4px}
 </style>
 </head>
@@ -108,6 +119,7 @@ button,select,input{min-height:44px}
     <button type="button" data-tab="items">Items</button>
     <button type="button" data-tab="areas">Areas</button>
     <button type="button" data-tab="locs">Locations</button>
+    <button type="button" data-tab="exp">Expiry</button>
   </nav>
 
   <p id="msg" role="alert" style="color:var(--warn);margin:0 0 4px;min-height:0"></p>
@@ -175,10 +187,15 @@ button,select,input{min-height:44px}
     <form class="add" id="addForm" onsubmit="return false">
       <input id="name" placeholder="Item name" aria-label="Item name" maxlength="80">
       <input id="qty" type="number" min="0" value="1" aria-label="Quantity">
+      <input id="exp" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="Expiry yyyy/mm/dd (optional)" aria-label="Expiry date, optional, year month day">
       <button class="primary" id="addBtn" type="button" aria-label="Add item">Add</button>
     </form>
     <p class="note" id="itemNote" role="status"></p>
     <div id="itemList"></div>
+  </section>
+
+  <section id="pExp" hidden>
+    <div id="expList"></div>
   </section>
 </main>
 
@@ -188,11 +205,11 @@ button,select,input{min-height:44px}
 (function(){
   var UN="";               // empty location id = unassigned
   var UNL="Unassigned";
-  var areas=[], locs=[], items=[];   // [{id,name}], [{id,name,area}], [{id,name,loc,qty}]
+  var areas=[], locs=[], items=[];   // [{id,name}], [{id,name,area}], [{id,name,loc,qty,exp}] (exp is "yyyy/mm/dd" or "")
   var selArea=null, loaded={a:false,l:false,i:false}, editArea="", editAreaId=null, editAreaText="";
   var openArea="";   // area whose locations are listed on the Areas tab
   var tab="find", locArea="", itemArea="", itemLoc="";   // what is chosen on the Locations and Items tabs
-  var view="loc", selLoc=null, db=null, canWrite=false, editId=null, editText="", editItemId=null, editItemText="", editItemLoc="";
+  var view="loc", selLoc=null, db=null, canWrite=false, editId=null, editText="", editItemId=null, editItemText="", editItemLoc="", editItemExp="";
   function $(id){return document.getElementById(id);}
   function el(tag,attrs,text){var e=document.createElement(tag);if(attrs)for(var k in attrs)e.setAttribute(k,attrs[k]);if(text!==undefined)e.textContent=text;return e;}
   function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
@@ -237,6 +254,50 @@ button,select,input{min-height:44px}
   // An item can point at a location the other phone removed while this one was offline. Show it as Unassigned so it never disappears.
   function homeOf(it){return locById(it.loc)?it.loc:UN;}
 
+  // Everything saved for an item, with any changes. Always save items through this so the expiry date is kept.
+  function rec(it,ch){
+    var o={name:it.name,qty:it.qty,loc:it.loc,exp:it.exp};
+    for(var k in ch)o[k]=ch[k];
+    if(!o.exp)delete o.exp;
+    return o;
+  }
+  var EXP_BAD="Enter the expiry date as yyyy/mm/dd, like 2027/03/15, or leave it blank.";
+  // "" if blank, "yyyy/mm/dd" if it is a real date, null if not.
+  function readExp(v){
+    v=String(v).trim();if(!v)return "";
+    var m=slashes(v).match(/^(20\d\d)\/(\d\d)\/(\d\d?)$/);if(!m)return null;
+    var y=+m[1],mo=+m[2],d=+m[3],t=new Date(y,mo-1,d);
+    if(t.getFullYear()!==y||t.getMonth()!==mo-1||t.getDate()!==d)return null;
+    return m[1]+"/"+m[2]+"/"+("0"+d).slice(-2);
+  }
+  // Puts the slashes in, so typing 20270315 gives 2027/03/15.
+  function slashes(s){
+    s=s.replace(/[.\-\s]/g,"/").replace(/[^\d\/]/g,"").replace(/^(\d{4})\/?(\d)\//,"$1/0$2/");
+    var d=s.replace(/\D/g,"").slice(0,8);
+    return d.slice(0,4)+(d.length>4?"/"+d.slice(4,6):"")+(d.length>6?"/"+d.slice(6):"");
+  }
+  function autoSlash(inp){if(inp.selectionStart===inp.value.length){var v=slashes(inp.value);if(v!==inp.value)inp.value=v;}}
+  function today(){var t=new Date();return t.getFullYear()+"/"+("0"+(t.getMonth()+1)).slice(-2)+"/"+("0"+t.getDate()).slice(-2);}
+  function renderExp(){
+    var box=$("expList");box.innerHTML="";
+    if(tab!=="exp")return;
+    var ls=items.filter(function(i){return i.exp;}).sort(function(a,b){return a.exp<b.exp?-1:a.exp>b.exp?1:a.name.localeCompare(b.name);});
+    var s=el("section",{"class":"loc"}),h=el("h2",null,"Expiry dates");
+    h.appendChild(el("span",null,ls.length+(ls.length===1?" item":" items")));s.appendChild(h);box.appendChild(s);
+    if(!ls.length){s.appendChild(el("div",{"class":"empty"},"No items have an expiry date yet. Add one on the Items tab, or tap ✎ next to an item."));return;}
+    var t=el("table"),hd=el("tr"),th=el("thead"),tb=el("tbody"),now=today();
+    ["Item","Qty","Expiry","Area / location"].forEach(function(x){hd.appendChild(el("th",{scope:"col"},x));});
+    th.appendChild(hd);t.appendChild(th);
+    ls.forEach(function(i){
+      var r=el("tr"),l=locById(i.loc),e=el("td",null,i.exp);
+      if(i.exp<now){r.className="past";e.appendChild(el("small",null,"Expired"));}
+      r.appendChild(el("td",null,i.name));r.appendChild(el("td",null,String(i.qty)));r.appendChild(e);
+      r.appendChild(el("td",null,!l?UNL:areaOf(l)?areaName(l.area)+" / "+l.name:l.name));
+      tb.appendChild(r);
+    });
+    t.appendChild(tb);s.appendChild(t);
+  }
+
   function locOptions(sel,current){
     sel.innerHTML="";
     var add=function(to,l){var o=el("option",{value:l.id},l.name);if(l.id===current)o.selected=true;to.appendChild(o);};
@@ -253,30 +314,38 @@ button,select,input{min-height:44px}
       var saveIt=function(){
         var v=editItemText.trim().replace(/\s+/g," ");
         if(!v)return;
-        if(v===it.name&&editItemLoc===it.loc){editItemId=null;render();return;}
+        var ex=readExp(editItemExp);
+        if(ex===null){er.textContent=EXP_BAD;xi.focus();return;}
+        if(v===it.name&&editItemLoc===it.loc&&ex===it.exp){editItemId=null;render();return;}
         var dup=items.filter(function(o){return o.id!==it.id&&norm(o.name)===norm(v);})[0];
         if(dup){msg("“"+dup.name+"” is already in your list ("+locName(dup.loc)+"). Duplicates aren’t allowed.");inp.focus();return;}
         msg("");
-        put("items/"+it.id,{name:v,qty:it.qty,loc:editItemLoc});
+        put("items/"+it.id,rec(it,{name:v,loc:editItemLoc,exp:ex}));
         editItemId=null;render();
       };
       inp.addEventListener("keydown",function(e){if(e.key==="Enter")saveIt();if(e.key==="Escape"){editItemId=null;render();}});
       var ls=el("select",{"aria-label":"Location for "+it.name,style:"width:100%;margin-top:6px"});
       locOptions(ls,editItemLoc);
       ls.addEventListener("change",function(){editItemLoc=ls.value;});
+      var xl=el("label",{"class":"note",style:"display:block;margin-top:6px"},"Expiry date (optional)");
+      var xi=el("input",{type:"text",inputmode:"numeric",autocomplete:"off",maxlength:"10",placeholder:"yyyy/mm/dd"});
+      xi.value=editItemExp;xl.appendChild(xi);
+      xi.addEventListener("input",function(){autoSlash(xi);editItemExp=xi.value;er.textContent="";});
+      xi.addEventListener("keydown",function(e){if(e.key==="Enter")saveIt();if(e.key==="Escape"){editItemId=null;render();}});
+      var er=el("div",{"class":"err",role:"alert"});
       var eb=el("div",{style:"display:flex;gap:6px;margin-top:6px"});
       var sv=el("button",{"class":"primary","aria-label":"Save changes"},"Save");
       sv.addEventListener("click",saveIt);
       var cn=el("button",{"aria-label":"Cancel edit"},"Cancel");
       cn.addEventListener("click",function(){editItemId=null;render();});
       eb.appendChild(sv);eb.appendChild(cn);
-      left.appendChild(inp);left.appendChild(ls);left.appendChild(eb);
+      left.appendChild(inp);left.appendChild(ls);left.appendChild(xl);left.appendChild(er);left.appendChild(eb);
       setTimeout(function(){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);},0);
     } else {
       var nm=el("div",{"class":"n"},it.name);
       var rn=el("button",{"aria-label":"Edit "+it.name,style:"color:var(--accent);border:0;background:transparent;padding:0 8px"},"✎");
       if(!canWrite)rn.disabled=true;
-      rn.addEventListener("click",function(){editItemId=it.id;editItemText=it.name;editItemLoc=homeOf(it);render();});
+      rn.addEventListener("click",function(){editItemId=it.id;editItemText=it.name;editItemExp=it.exp;editItemLoc=homeOf(it);render();});
       left.className="one";
       left.appendChild(nm);
       left.appendChild(rn);
@@ -291,7 +360,7 @@ button,select,input{min-height:44px}
     var pl=el("button",{"aria-label":"One more "+it.name},"+");
     if(!canWrite){mn.disabled=true;pl.disabled=true;}
     if(it.qty<=0)mn.disabled=true;
-    var bump=function(d){var nq=Math.max(0,it.qty+d);if(nq===it.qty)return;it.qty=nq;put("items/"+it.id,{name:it.name,qty:nq,loc:it.loc});render();};
+    var bump=function(d){var nq=Math.max(0,it.qty+d);if(nq===it.qty)return;it.qty=nq;put("items/"+it.id,rec(it));render();};
     mn.addEventListener("click",function(){bump(-1);});
     pl.addEventListener("click",function(){bump(1);});
     qc.appendChild(mn);qc.appendChild(qv);qc.appendChild(pl);
@@ -300,7 +369,7 @@ button,select,input{min-height:44px}
       var sel=el("select",{"aria-label":"Move "+it.name});
       locOptions(sel,homeOf(it));
       if(!canWrite)sel.disabled=true;
-      sel.addEventListener("change",function(){put("items/"+it.id,{name:it.name,qty:it.qty,loc:sel.value});});
+      sel.addEventListener("change",function(){put("items/"+it.id,rec(it,{loc:sel.value}));});
       var mvBox=el("div",{style:"min-width:0"});mvBox.appendChild(sel);
       var at=locById(it.loc);
       if(at&&areaOf(at))mvBox.appendChild(el("div",{"class":"ar"},areaName(at.area)));
@@ -416,13 +485,14 @@ button,select,input{min-height:44px}
       x.addEventListener("click",function(){
         var mine=items.filter(function(i){return i.loc===l.id;});
         if(mine.length&&!confirm(l.name+" has "+mine.length+" item(s). Move them to Unassigned and remove this location?"))return;
-        mine.reduce(function(p,i){return p.then(function(){return put("items/"+i.id,{name:i.name,qty:i.qty,loc:UN});});},Promise.resolve())
+        mine.reduce(function(p,i){return p.then(function(){return put("items/"+i.id,rec(i,{loc:UN}));});},Promise.resolve())
           .then(function(){return del("locations/"+l.id);});
       });
       c.appendChild(x);chips.appendChild(c);
     });
     areaOptions($("newLocArea"),hasArea(locArea)?locArea:hasArea(selArea)?selArea:"");
     renderItemsTab();
+    renderExp();
     ["addBtn","addLoc","addArea"].forEach(function(id){$(id).disabled=!canWrite;});
   }
   function renderItemsTab(){
@@ -447,7 +517,7 @@ button,select,input{min-height:44px}
   function setTab(t){
     tab=t;msg("");$("itemNote").textContent="";$("areaNote").textContent="";
     editId=null;editItemId=null;editAreaId=null;
-    var p={find:"pFind",areas:"pAreas",locs:"pLocs",items:"pItems"};
+    var p={find:"pFind",areas:"pAreas",locs:"pLocs",items:"pItems",exp:"pExp"};
     for(var k in p)$(p[k]).hidden=k!==t;
     [].forEach.call($("nav").children,function(b){if(b.getAttribute("data-tab")===t)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
     render();window.scrollTo(0,0);
@@ -529,13 +599,15 @@ button,select,input{min-height:44px}
     if(!n){msg("Type the item’s name.");$("name").focus();return;}
     var same=items.filter(function(i){return norm(i.name)===norm(n);})[0];
     if(same){msg("“"+same.name+"” is already in your list ("+locName(same.loc)+"). Duplicates aren’t allowed; move or delete the existing one instead.");$("name").focus();return;}
+    var ex=readExp($("exp").value);
+    if(ex===null){msg(EXP_BAD);$("exp").focus();return;}
     msg("");
     var qv0=parseInt($("qty").value,10);var qty=isNaN(qv0)?1:Math.max(0,qv0);
     var newId=keyFor(n);
     if(items.some(function(i){return i.id===newId;}))newId=uid(); // an id left behind by a renamed item
     var where=locName(to);
-    put("items/"+newId,{name:n,loc:to,qty:qty}).then(function(ok){if(ok)$("itemNote").textContent="Added “"+n+"” to "+where+".";});
-    $("name").value="";$("qty").value=1;$("name").focus();
+    put("items/"+newId,rec({name:n,loc:to,qty:qty,exp:ex})).then(function(ok){if(ok)$("itemNote").textContent="Added “"+n+"” to "+where+(ex?", expiring "+ex:"")+".";});
+    $("name").value="";$("exp").value="";$("qty").value=1;$("name").focus();
   }
   function addLoc(){
     var v=$("newLoc").value.trim().replace(/\s+/g," ");if(!v)return;
@@ -550,6 +622,8 @@ button,select,input{min-height:44px}
   }
   $("addBtn").addEventListener("click",addItem);
   $("name").addEventListener("keydown",function(e){if(e.key==="Enter")addItem();});
+  $("exp").addEventListener("input",function(){autoSlash(this);});
+  $("exp").addEventListener("keydown",function(e){if(e.key==="Enter")addItem();});
   $("addLoc").addEventListener("click",addLoc);
   $("addArea").addEventListener("click",addArea);
   $("newArea").addEventListener("keydown",function(e){if(e.key==="Enter")addArea();});
@@ -623,7 +697,7 @@ button,select,input{min-height:44px}
     var data={app:"where-did-i-put-it",exported:new Date().toISOString(),
       areas:areas.map(function(a){return {id:a.id,name:a.name};}),
       locations:locs.map(function(l){return {id:l.id,name:l.name,area:l.area};}),
-      items:items.map(function(i){return {id:i.id,name:i.name,loc:i.loc,qty:i.qty};})};
+      items:items.map(function(i){return {id:i.id,name:i.name,loc:i.loc,qty:i.qty,exp:i.exp};})};
     var name="where-did-i-put-it-backup-"+new Date().toISOString().slice(0,10)+".json";
     var url=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:"application/json"}));
     var a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
@@ -644,7 +718,7 @@ button,select,input{min-height:44px}
       if(!confirm("Replace the list on every phone with this backup?\n\nBackup: "+I.length+" items, "+L.length+" locations.\nNow: "+items.length+" items, "+locs.length+" locations.\n\nThis can’t be undone."))return;
       var keepL={},keepI={},jobs=[];
       L.forEach(function(l){keepL[l.id]=1;jobs.push(put("locations/"+l.id,l.area?{name:String(l.name),area:String(l.area)}:{name:String(l.name)}));});
-      I.forEach(function(i){keepI[i.id]=1;jobs.push(put("items/"+i.id,{name:String(i.name),loc:keepL[i.loc]?String(i.loc):UN,qty:(function(q){q=parseInt(q,10);return isNaN(q)?1:Math.max(0,q);})(i.qty)}));});
+      I.forEach(function(i){keepI[i.id]=1;jobs.push(put("items/"+i.id,rec({name:String(i.name),exp:readExp(i.exp||"")||"",loc:keepL[i.loc]?String(i.loc):UN,qty:(function(q){q=parseInt(q,10);return isNaN(q)?1:Math.max(0,q);})(i.qty)})));});
       items.forEach(function(i){if(!keepI[i.id])jobs.push(del("items/"+i.id));});
       locs.forEach(function(l){if(!keepL[l.id])jobs.push(del("locations/"+l.id));});
       // Backups made before areas existed don't list any; leave the areas alone then.
@@ -713,7 +787,7 @@ button,select,input{min-height:44px}
       },function(e){status("Sync error: "+((e&&e.code)||"unknown"));});
       db.collection("items").onSnapshot(function(s){
         loaded.i=true;
-        items=s.docs.map(function(d){var x=d.data()||{};return {id:d.id,name:String(x.name||""),loc:String(x.loc||""),qty:(x.qty===undefined||x.qty===null||x.qty==="")?1:Math.max(0,Math.round(Number(x.qty))||0)};});
+        items=s.docs.map(function(d){var x=d.data()||{};return {id:d.id,name:String(x.name||""),loc:String(x.loc||""),qty:(x.qty===undefined||x.qty===null||x.qty==="")?1:Math.max(0,Math.round(Number(x.qty))||0),exp:readExp(x.exp||"")||""};});
         render();
       },function(e){status("Sync error: "+((e&&e.code)||"unknown"));});
     }
