@@ -80,6 +80,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .fld{display:block;font-size:14px;color:var(--muted);margin-bottom:10px}.fld select{color:var(--ink);font-size:17px}
 #itemNote{margin:2px 0 10px}
 .note input{color:var(--ink)}
+.item .ask{font-weight:600}.item .danger{background:var(--warn);color:var(--surface);border-color:var(--warn);font-weight:600}
 .item .tw{grid-column:1/-1;font-size:13px;color:var(--muted);margin-top:-6px;padding-bottom:3px}
 .item .n small{display:block;font-size:13px;font-weight:400;color:var(--muted)}
 .err{color:var(--warn);font-size:14px;margin-top:4px}
@@ -211,7 +212,7 @@ button,select,input{min-height:44px}
   var selArea=null, loaded={a:false,l:false,i:false}, editArea="", editAreaId=null, editAreaText="";
   var openArea="";   // area whose locations are listed on the Areas tab
   var tab="find", locArea="", itemArea="", itemLoc="";   // what is chosen on the Locations and Items tabs
-  var view="loc", selLoc=null, db=null, canWrite=false, editId=null, editText="", editItemId=null, editItemText="", editItemLoc="", editItemExp="";
+  var view="loc", selLoc=null, db=null, canWrite=false, editId=null, editText="", editItemId=null, editItemText="", editItemLoc="", editItemExp="", delId=null;   // delId: item whose "Delete?" question is showing
   function $(id){return document.getElementById(id);}
   function el(tag,attrs,text){var e=document.createElement(tag);if(attrs)for(var k in attrs)e.setAttribute(k,attrs[k]);if(text!==undefined)e.textContent=text;return e;}
   function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
@@ -318,6 +319,16 @@ button,select,input{min-height:44px}
   function itemRow(it,showMove){
     var twin=twinNote(it),label=it.name+(twin?", "+twin:"");
     var row=el("div",{"class":"item","data-id":it.id});
+    if(delId===it.id){
+      row.className="item editing";
+      row.appendChild(el("div",{"class":"ask",role:"alert"},"Delete “"+it.name+"”"+(twin?" ("+twin+")":"")+"? This removes it from every phone."));
+      var ab=el("div",{style:"display:flex;gap:6px"});
+      var ys=el("button",{type:"button","class":"danger"},"Delete"),no=el("button",{type:"button","class":"keep"},"Cancel");
+      ys.addEventListener("click",function(){delId=null;del("items/"+it.id);render();});
+      no.addEventListener("click",function(){delId=null;render();});
+      ab.appendChild(ys);ab.appendChild(no);row.appendChild(ab);
+      return row;
+    }
     var left=el("div");
     if(editItemId===it.id){
       var inp=el("input",{type:"text",maxlength:"80","aria-label":"New name for "+it.name});
@@ -358,7 +369,7 @@ button,select,input{min-height:44px}
       if(twin&&!showMove)nm.appendChild(el("small",null,twin));
       var rn=el("button",{"aria-label":"Edit "+label,style:"color:var(--accent);border:0;background:transparent;padding:0 8px"},"✎");
       if(!canWrite)rn.disabled=true;
-      rn.addEventListener("click",function(){editItemId=it.id;editItemText=it.name;editItemExp=it.exp;editItemLoc=homeOf(it);render();});
+      rn.addEventListener("click",function(){delId=null;editItemId=it.id;editItemText=it.name;editItemExp=it.exp;editItemLoc=homeOf(it);render();});
       left.className="one";
       left.appendChild(nm);
       left.appendChild(rn);
@@ -391,7 +402,7 @@ button,select,input{min-height:44px}
     var d=el("button",{"class":"del","aria-label":"Delete "+label});
     d.appendChild(el("span",{"class":"full"},"Delete"));d.appendChild(el("span",{"class":"short"},"✕"));
     if(!canWrite)d.disabled=true;
-    d.addEventListener("click",function(){if(confirm("Delete “"+it.name+"”"+(twin?" ("+twin+")":"")+"? This removes it from every phone."))del("items/"+it.id);});
+    d.addEventListener("click",function(){delId=it.id;editItemId=null;render();var k=document.querySelector(".item .keep");if(k){k.focus({preventScroll:true});k.scrollIntoView({block:"nearest"});}});
     row.appendChild(d);
     if(twin&&showMove)row.appendChild(el("div",{"class":"tw"},twin));
     return row;
@@ -530,7 +541,7 @@ button,select,input{min-height:44px}
   }
   function setTab(t){
     tab=t;msg("");$("itemNote").textContent="";$("areaNote").textContent="";
-    editId=null;editItemId=null;editAreaId=null;
+    editId=null;editItemId=null;editAreaId=null;delId=null;
     var p={find:"pFind",areas:"pAreas",locs:"pLocs",items:"pItems",exp:"pExp"};
     for(var k in p)$(p[k]).hidden=k!==t;
     [].forEach.call($("nav").children,function(b){if(b.getAttribute("data-tab")===t)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
@@ -645,6 +656,9 @@ button,select,input{min-height:44px}
   $("newLoc").addEventListener("keydown",function(e){if(e.key==="Enter")addLoc();});
   function focusFirst(){var f=document.querySelector("#list .item:not(.hd)");if(!f)return;f.setAttribute("tabindex","-1");f.focus({preventScroll:true});f.scrollIntoView({block:"nearest"});}
   $("locPick").addEventListener("change",function(){selLoc=this.value;render();focusFirst();});
+  // Searching or choosing another list drops an unanswered "Delete?" question.
+  ["input","change"].forEach(function(t){document.addEventListener(t,function(){delId=null;},true);});
+  document.querySelector(".tabs").addEventListener("click",function(){delId=null;},true);
   $("search").addEventListener("input",function(){$("found").hidden=true;render();});
   $("clear").addEventListener("click",function(){$("search").value="";$("found").hidden=true;render();});
   $("byLoc").addEventListener("click",function(){view="loc";$("byLoc").setAttribute("aria-pressed","true");$("byName").setAttribute("aria-pressed","false");render();focusFirst();});
