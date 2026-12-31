@@ -38,7 +38,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .loc h2{margin:0;padding:10px 14px;font:600 17px/1.3 "Fraunces",Georgia,serif;display:flex;justify-content:space-between;align-items:center;background:var(--chip)}
 .loc h2 span{font:14px system-ui,sans-serif;color:var(--muted)}
 .item{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:8px;align-items:center;padding:1px 10px;border-top:1px solid var(--line);line-height:1.25}
-.item.mv{grid-template-columns:minmax(0,1fr) 96px minmax(0,9em) auto}
 .qc{display:flex;align-items:center;justify-content:center;gap:2px}
 .qc button{min-height:28px;width:28px;padding:0;border-radius:6px;font-weight:700;font-size:16px;line-height:1;color:var(--accent)}
 .qc span{min-width:1.8em;text-align:center;font-weight:600}
@@ -48,7 +47,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .item.hd{font-size:13px;font-weight:700;color:var(--muted);background:var(--chip);padding:5px 10px;text-transform:uppercase;letter-spacing:.03em}
 .item .n{font-weight:600}.item .q{color:var(--muted);font-size:14px;text-align:center}
 .item .one{display:flex;align-items:center;gap:2px;min-width:0}
-.item .one .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.item .one .n{overflow-wrap:anywhere;min-width:0}
 .item .one button{min-height:32px;padding:0 6px;flex:none}
 .item button,.item select{min-height:32px}
 .item select{width:100%;padding:2px 6px;font-size:14px}
@@ -71,7 +70,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .picks select{color:var(--ink);font-size:16px}
 .wrap{flex-wrap:wrap}.wrap input{flex:1 1 12em;width:auto}.wrap select{flex:1 1 8em;width:auto}
 .grp{flex:1 0 100%;font-weight:700;margin-top:4px}
-.ar{font-size:12px;color:var(--muted);padding-left:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [hidden]{display:none!important}
 .nav{display:flex;gap:4px;margin:0 0 10px;border-bottom:2px solid var(--accent)}
 .nav button{flex:1 1 auto;padding:4px 2px;font-size:16px;border-radius:8px 8px 0 0;border-bottom:0}
@@ -81,8 +79,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #itemNote{margin:2px 0 10px}
 .note input{color:var(--ink)}
 .item .ask{font-weight:600}.item .danger{background:var(--warn);color:var(--surface);border-color:var(--warn);font-weight:600}
-.item .tw{grid-column:1/-1;font-size:13px;color:var(--muted);margin-top:-6px;padding-bottom:3px}
-.item .n small{display:block;font-size:13px;font-weight:400;color:var(--muted)}
+.item .det{grid-column:1/-1;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-top:-4px;padding-bottom:4px}
+.det .old{color:var(--warn);font-weight:700}.det .t{flex:none;max-width:58%}.det .t:only-child{flex:1;max-width:none}.det select{flex:1;width:auto;min-width:0;color:var(--ink)}
 .err{color:var(--warn);font-size:14px;margin-top:4px}
 #pExp table{width:100%;border-collapse:collapse;line-height:1.3;font-size:15px}
 #pExp th{font-size:13px;text-align:left;color:var(--muted);background:var(--chip)}
@@ -96,7 +94,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 button,select,input{min-height:44px}
 .add input,.add select,.add button,.bar input,.bar button,.tabs button,#pickWrap select{min-height:36px;padding:4px 10px}
 .chip button{min-height:36px;min-width:36px}
-@media(max-width:640px){body{font-size:17px}.add{grid-template-columns:minmax(0,1fr) 64px;gap:6px;padding:8px}.add input,.add select,.add button{padding:4px 6px;font-size:15px;min-width:0}.item{gap:4px;padding:1px 6px}.item{grid-template-columns:minmax(0,1fr) 84px auto}.item.mv{grid-template-columns:minmax(0,1fr) 84px minmax(0,6em) auto}.item.hd{padding:5px 6px}.item .del{padding:2px 8px}.del .full{display:none}.del .short{display:inline}.qc button{width:26px}}
+@media(max-width:640px){body{font-size:17px}.add{grid-template-columns:minmax(0,1fr) 64px;gap:6px;padding:8px}.add input,.add select,.add button{padding:4px 6px;font-size:15px;min-width:0}.item{gap:4px;padding:1px 6px}.item{grid-template-columns:minmax(0,1fr) 84px auto}.item.hd{padding:5px 6px}.item .del{padding:2px 8px}.del .full{display:none}.del .short{display:inline}.qc button{width:26px}}
 .setup h1{font-size:28px;margin:8px 0 4px}
 </style>
 </head>
@@ -366,7 +364,6 @@ button,select,input{min-height:44px}
       setTimeout(function(){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);},0);
     } else {
       var nm=el("div",{"class":"n"},it.name);
-      if(twin&&!showMove)nm.appendChild(el("small",null,twin));
       var rn=el("button",{"aria-label":"Edit "+label,style:"color:var(--accent);border:0;background:transparent;padding:0 8px"},"✎");
       if(!canWrite)rn.disabled=true;
       rn.addEventListener("click",function(){delId=null;editItemId=it.id;editItemText=it.name;editItemExp=it.exp;editItemLoc=homeOf(it);render();});
@@ -376,7 +373,6 @@ button,select,input{min-height:44px}
     }
     row.appendChild(left);
     if(editItemId===it.id){row.className="item editing";return row;}
-    if(showMove)row.classList.add("mv");
     if(it.qty===0)row.classList.add("zero");
     var qc=el("div",{"class":"qc"});
     var mn=el("button",{"aria-label":"One less "+label},"−");
@@ -389,29 +385,32 @@ button,select,input{min-height:44px}
     pl.addEventListener("click",function(){bump(1);});
     qc.appendChild(mn);qc.appendChild(qv);qc.appendChild(pl);
     row.appendChild(qc);
+    var sel=null;
     if(showMove){
-      var sel=el("select",{"aria-label":"Move "+label});
+      sel=el("select",{"aria-label":"Move "+label});
       locOptions(sel,homeOf(it));
       if(!canWrite)sel.disabled=true;
       sel.addEventListener("change",function(){put("items/"+it.id,rec(it,{loc:sel.value}));});
-      var mvBox=el("div",{style:"min-width:0"});mvBox.appendChild(sel);
-      var at=locById(it.loc);
-      if(at&&areaOf(at))mvBox.appendChild(el("div",{"class":"ar"},areaName(at.area)));
-      row.appendChild(mvBox);
     }
     var d=el("button",{"class":"del","aria-label":"Delete "+label});
     d.appendChild(el("span",{"class":"full"},"Delete"));d.appendChild(el("span",{"class":"short"},"✕"));
     if(!canWrite)d.disabled=true;
     d.addEventListener("click",function(){delId=it.id;editItemId=null;render();var k=document.querySelector(".item .keep");if(k){k.focus({preventScroll:true});k.scrollIntoView({block:"nearest"});}});
     row.appendChild(d);
-    if(twin&&showMove)row.appendChild(el("div",{"class":"tw"},twin));
+    // Second line: expiry date, area and location (a dropdown in the A–Z list).
+    var det=el("div",{"class":"det"}),t=el("span",{"class":"t"}),old=it.exp&&it.exp<today();
+    t.appendChild(el("span",old?{"class":"old"}:null,!it.exp?"No expiry":(old?"Expired ":"Expires ")+it.exp));
+    var at=locById(it.loc),where=at&&areaOf(at)?[areaName(at.area)]:[];
+    if(!showMove)where.push(at?at.name:UNL);
+    t.appendChild(document.createTextNode(where.map(function(w){return " · "+w;}).join("")));
+    det.appendChild(t);if(sel)det.appendChild(sel);
+    row.appendChild(det);
     return row;
   }
-  function headRow(showMove){
-    var h=el("div",{"class":"item hd"+(showMove?" mv":""),"aria-hidden":"true"});
+  function headRow(){
+    var h=el("div",{"class":"item hd","aria-hidden":"true"});
     h.appendChild(el("div",null,"Item"));
     h.appendChild(el("div",{"class":"q"},"Qty"));
-    if(showMove)h.appendChild(el("div",null,"Location"));
     h.appendChild(el("div"));
     return h;
   }
@@ -457,12 +456,12 @@ button,select,input{min-height:44px}
       var h=el("h2",null,cur?cur.name:areaName(curArea));h.appendChild(el("span",null,here.length+(here.length===1?" item":" items")));
       box.appendChild(h);
       if(!here.length)box.appendChild(el("div",{"class":"empty"},cur?"Nothing here yet.":"No locations in this area yet. Add one on the Locations tab."));
-      if(here.length)box.appendChild(headRow(false));
+      if(here.length)box.appendChild(headRow());
       here.sort(byName).forEach(function(i,n){var r=itemRow(i,false);if(n%2)r.classList.add("alt");box.appendChild(r);});
       list.appendChild(box);
     } else {
       var box=el("section",{"class":"loc"});
-      box.appendChild(headRow(true));
+      box.appendChild(headRow());
       shown.slice().sort(byName).forEach(function(i,n){var r=itemRow(i,true);if(n%2)r.classList.add("alt");box.appendChild(r);});
       list.appendChild(box);
     }
@@ -535,7 +534,7 @@ button,select,input{min-height:44px}
     var here=items.filter(function(i){return i.loc===cur.id;}).sort(byItem);
     var s=el("section",{"class":"loc"}),h=el("h2",null,cur.name);
     h.appendChild(el("span",null,here.length+(here.length===1?" item":" items")));s.appendChild(h);
-    if(here.length)s.appendChild(headRow(false));else s.appendChild(el("div",{"class":"empty"},"Nothing here yet."));
+    if(here.length)s.appendChild(headRow());else s.appendChild(el("div",{"class":"empty"},"Nothing here yet."));
     here.forEach(function(i,n){var r=itemRow(i,false);if(n%2)r.classList.add("alt");s.appendChild(r);});
     box.appendChild(s);
   }
@@ -699,7 +698,7 @@ button,select,input{min-height:44px}
     var hits=items.filter(function(i){return q&&norm(i.name).indexOf(q)>-1;}).sort(function(a,b){return a.name.localeCompare(b.name);});
     var box=$("found");box.hidden=false;box.innerHTML="";
     if(!hits.length){box.textContent="Couldn’t find “"+q+"”.";render();return;}
-    hits.slice(0,8).forEach(function(i,k){if(k)box.appendChild(el("br"));box.appendChild(document.createTextNode(i.name+" → "+locName(i.loc)+(twinNote(i)?", "+twinNote(i).toLowerCase():"")+(i.qty>1?" (qty "+i.qty+")":"")));});
+    hits.slice(0,8).forEach(function(i,k){if(k)box.appendChild(el("br"));box.appendChild(document.createTextNode(i.name+" → "+locName(i.loc)+" (qty "+i.qty+(i.exp?", expires "+i.exp:", no expiry")+")"));});
     if(hits.length>8)box.appendChild(el("div",{style:"font-size:14px;font-weight:400"},"…and "+(hits.length-8)+" more."));
     // Open the first match's location and highlight it.
     view="loc";$("byLoc").setAttribute("aria-pressed","true");$("byName").setAttribute("aria-pressed","false");
