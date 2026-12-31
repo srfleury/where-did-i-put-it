@@ -15,6 +15,7 @@ A small app that tracks household items and which location each one is in (for e
 
 ## Areas (Dec 2026)
 Areas (Garage, Trailer) group locations. Five tabs: Find, Items, Areas, Locations, Expiry. Each area is a record in the `locations` collection with `type:"area"` and id `area_<id>`, so the Firestore rules are unchanged. Garage and Trailer are built in (`STD`); removing one saves `removed:true`. A location with no `area` field counts as Garage if its name contains "wood", otherwise Trailer.
+Areas and locations have Edit and Delete buttons (`areaRow`, `locRow`; the Areas tab also shows `locRow`). Deleting asks in the page, not with `confirm()`, which claude.ai blocks. A location's items move to a chosen location or Unassigned; an area's locations move to another area. Nothing is deleted if a move fails (`moveThenDelete`).
 
 ## Expiry dates (Dec 2026)
 Items can have an optional `exp` field, text `yyyy/mm/dd`. The Expiry tab lists items that have one, soonest first. Always save items through `rec(it, changes)`, because `set()` replaces the whole record and would drop the date.

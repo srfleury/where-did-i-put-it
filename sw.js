@@ -1,5 +1,5 @@
 // Bump this name whenever you ship changes (not required for updates, but it clears old copies).
-const CACHE = "wdip-v10";
+const CACHE = "wdip-v11";
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
 const SHELL = [
   "./",

@@ -59,11 +59,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .manage{margin-top:26px;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
 .manage h3{margin:0 0 10px;font:600 17px "Fraunces",Georgia,serif}
 .row{display:flex;gap:8px;margin-bottom:10px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{background:var(--chip);border-radius:99px;padding:4px 6px 4px 12px;display:inline-flex;gap:6px;align-items:center;font-size:14px}
-.chip button{border:0;background:transparent;padding:2px 8px;color:var(--warn)}
-.chip .pick{color:var(--ink);font-weight:600;padding:2px 4px}.chip.on{outline:2px solid var(--accent)}
-#areaLocs .loc{margin:12px 0 0}.lrow{display:flex;justify-content:space-between;gap:10px;padding:8px 14px;border-top:1px solid var(--line)}.lrow span+span{color:var(--muted);white-space:nowrap}
+#areaChips .loc,#chips .loc,#areaLocs .loc{margin:12px 0 0}
+.prow{padding:6px 8px 6px 14px;border-top:1px solid var(--line);display:flex;align-items:center;gap:6px}
+.prow .who{flex:1;min-width:0;line-height:1.25}.prow .nm{display:block;font-weight:600;overflow-wrap:anywhere}.prow .ct{display:block;font-size:13px;color:var(--muted)}
+.prow button{flex:none;min-height:40px;padding:4px 10px;font-size:15px}.prow button.pick{flex:1;min-width:0;border:0;background:transparent;padding:0;text-align:left;line-height:1.25}
+.prow .rm{color:var(--warn)}.prow.on{box-shadow:inset 4px 0 0 var(--accent)}
+.prow.form{display:block;padding:12px 14px}.prow.form label{display:block;font-size:14px;color:var(--muted);margin-bottom:8px}.prow.form label input,.prow.form label select{color:var(--ink);font-size:16px}
+.prow .ask{font-weight:600;margin-bottom:8px}.prow .acts{display:flex;gap:8px;margin-top:8px}.prow .danger{background:var(--warn);color:var(--surface);border-color:var(--warn);font-weight:600}
 .note{color:var(--muted);font-size:14px;margin:8px 0 0}
 .picks{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:6px;margin-bottom:6px}
 .picks label{font-size:13px;color:var(--muted);min-width:0}
@@ -93,7 +95,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #pExp .past td:nth-child(3){color:var(--warn);font-weight:700}#pExp .past small{display:block}
 button,select,input{min-height:44px}
 .add input,.add select,.add button,.bar input,.bar button,.tabs button,#pickWrap select{min-height:36px;padding:4px 10px}
-.chip button{min-height:36px;min-width:36px}
 @media(max-width:640px){body{font-size:17px}.add{grid-template-columns:minmax(0,1fr) 64px;gap:6px;padding:8px}.add input,.add select,.add button{padding:4px 6px;font-size:15px;min-width:0}.item{gap:4px;padding:1px 6px}.item{grid-template-columns:minmax(0,1fr) 84px auto}.item.hd{padding:5px 6px}.item .del{padding:2px 8px}.del .full{display:none}.del .short{display:inline}.qc button{width:26px}}
 .setup h1{font-size:28px;margin:8px 0 4px}
 </style>
@@ -167,7 +168,7 @@ button,select,input{min-height:44px}
       <input id="newArea" placeholder="New area (e.g. Garage)" aria-label="New area" maxlength="60">
       <button id="addArea" type="button">Add area</button>
     </div>
-    <div class="chips" id="areaChips"></div>
+    <div id="areaChips"></div>
     <p class="note" id="areaNote" role="status"></p>
     <div id="areaLocs" aria-live="polite"></div>
   </section>
@@ -179,8 +180,8 @@ button,select,input{min-height:44px}
       <input id="newLoc" placeholder="New location (e.g. Top shelf)" aria-label="New location" maxlength="60">
       <button id="addLoc" type="button">Add location</button>
     </div>
-    <div class="chips" id="chips"></div>
-    <p class="note" id="locNote">Tap ✎ to rename a location or move it to another area; its items stay with it. Removing a location moves its items to “Unassigned”.</p>
+    <div id="chips"></div>
+    <p class="note" id="locNote"></p>
   </section>
 
   <section id="pItems" hidden>
@@ -208,6 +209,7 @@ button,select,input{min-height:44px}
   var UNL="Unassigned";
   var areas=[], locs=[], items=[];   // [{id,name}], [{id,name,area}], [{id,name,loc,qty,exp}] (exp is "yyyy/mm/dd" or "")
   var selArea=null, loaded={a:false,l:false,i:false}, editArea="", editAreaId=null, editAreaText="";
+  var delLocId=null, delAreaId=null, delTo="";   // whose "Delete?" question is showing, and where its contents will go
   var openArea="";   // area whose locations are listed on the Areas tab
   var tab="find", locArea="", itemArea="", itemLoc="";   // what is chosen on the Locations and Items tabs
   var view="loc", selLoc=null, db=null, canWrite=false, editId=null, editText="", editItemId=null, editItemText="", editItemLoc="", editItemExp="", delId=null;   // delId: item whose "Delete?" question is showing
@@ -225,7 +227,7 @@ button,select,input{min-height:44px}
     if(!current)sel.appendChild(el("option",{value:""},areas.length?"Choose an area":"Add an area first"));
     areas.forEach(function(a){var o=el("option",{value:a.id},a.name);if(a.id===current)o.selected=true;sel.appendChild(o);});
   }
-  function fail(e){status("Couldn’t save: "+((e&&e.code)||"error")+". Try again.");}
+  function fail(e){status("Couldn’t save: "+((e&&e.code)||"error")+". Try again.");return false;}
   function hasArea(id){return !!id&&areas.some(function(a){return a.id===id;});}
   // Areas are saved in the "locations" collection as {type:"area"} records (id "area_..."), so the Firestore rules don't need changing.
   var STD=[{id:"garage",name:"Garage"},{id:"trailer",name:"Trailer"}];   // always there unless renamed or removed
@@ -469,57 +471,131 @@ button,select,input{min-height:44px}
     }
     renderAreas();
     var chips=$("chips");chips.innerHTML="";
-    var ordered=[];areas.forEach(function(a){ordered=ordered.concat(inArea(a.id));});ordered=ordered.concat(inArea(""));
-    var lastArea=null;
-    ordered.forEach(function(l){
-      if(areaOf(l)!==lastArea){lastArea=areaOf(l);chips.appendChild(el("div",{"class":"grp"},areaName(lastArea)));}
-      if(editId===l.id){
-        var ec=el("span",{"class":"chip",style:"flex-wrap:wrap;border-radius:12px;padding:8px"});
-        var inp=el("input",{type:"text",maxlength:"60","aria-label":"New name for "+l.name,style:"width:11em;padding:3px 8px"});
-        inp.value=editText;
-        inp.addEventListener("input",function(){editText=inp.value;});
-        function save(){
-          var v=editText.trim().replace(/\s+/g," ");
-          if(!v)return;
-          if(v===l.name&&editArea===areaOf(l)){editId=null;render();return;}
-          if(!editArea){$("locNote").textContent="Choose an area for “"+v+"”.";return;}
-          var dup=inArea(editArea).some(function(o){return o.id!==l.id&&norm(o.name)===norm(v);})||norm(v)===norm(UNL);
-          if(dup){$("locNote").textContent="“"+v+"” already exists in "+areaName(editArea)+".";inp.focus();return;}
-          $("locNote").textContent="Removing a location moves its items to “Unassigned”.";
-          put("locations/"+l.id,{name:v,area:editArea});
-          editId=null;render();
-        }
-        inp.addEventListener("keydown",function(e){if(e.key==="Enter")save();if(e.key==="Escape"){editId=null;render();}});
-        var sv=el("button",{"aria-label":"Save name",style:"color:var(--accent)"},"Save");
-        sv.addEventListener("click",save);
-        var cn=el("button",{"aria-label":"Cancel rename"},"Cancel");
-        cn.addEventListener("click",function(){editId=null;render();});
-        var as=el("select",{"aria-label":"Area for "+l.name,style:"width:auto;max-width:11em;padding:3px 8px"});
-        areaOptions(as,editArea);
-        as.addEventListener("change",function(){editArea=as.value;});
-        ec.appendChild(inp);ec.appendChild(as);ec.appendChild(sv);ec.appendChild(cn);chips.appendChild(ec);
-        setTimeout(function(){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);},0);
-        return;
-      }
-      var c=el("span",{"class":"chip"},l.name);
-      var rn=el("button",{"aria-label":"Edit location "+l.name,style:"color:var(--accent)"},"✎");
-      if(!canWrite)rn.disabled=true;
-      rn.addEventListener("click",function(){editId=l.id;editText=l.name;editArea=areaOf(l);render();});
-      c.appendChild(rn);
-      var x=el("button",{"aria-label":"Remove location "+l.name},"✕");
-      if(!canWrite)x.disabled=true;
-      x.addEventListener("click",function(){
-        var mine=items.filter(function(i){return i.loc===l.id;});
-        if(mine.length&&!confirm(l.name+" has "+mine.length+" item(s). Move them to Unassigned and remove this location?"))return;
-        mine.reduce(function(p,i){return p.then(function(){return put("items/"+i.id,rec(i,{loc:UN}));});},Promise.resolve())
-          .then(function(){return del("locations/"+l.id);});
-      });
-      c.appendChild(x);chips.appendChild(c);
+    if(tab==="locs")areas.concat([{id:"",name:"No area"}]).forEach(function(a){
+      var ls=inArea(a.id);if(!ls.length)return;
+      var s=el("section",{"class":"loc"}),h=el("h2",null,a.name);
+      h.appendChild(el("span",null,count(ls.length,"location")));s.appendChild(h);
+      ls.forEach(function(l){s.appendChild(locRow(l,"locNote"));});
+      chips.appendChild(s);
     });
     areaOptions($("newLocArea"),hasArea(locArea)?locArea:hasArea(selArea)?selArea:"");
     renderItemsTab();
     renderExp();
     ["addBtn","addLoc","addArea"].forEach(function(id){$(id).disabled=!canWrite;});
+  }
+  function count(n,w){return n+" "+w+(n===1?"":"s");}
+  function noEdit(){editId=null;editAreaId=null;delLocId=null;delAreaId=null;}
+  function btn(text,cls,label,fn){
+    var b=el("button",{type:"button","class":cls,"aria-label":label},text);
+    b.disabled=!canWrite;b.addEventListener("click",fn);return b;
+  }
+  function field(text,ctl){var l=el("label",null,text);l.appendChild(ctl);return l;}
+  function showForm(){var f=document.querySelector(".prow.form");if(f)f.scrollIntoView({block:"nearest"});}
+  // Saves each record in turn, then deletes. If any save fails, nothing is deleted.
+  function moveThenDelete(saves,path){
+    return saves.reduce(function(p,sv){return p.then(function(ok){return ok===false?false:put(sv[0],sv[1]);});},Promise.resolve(true))
+      .then(function(ok){if(ok===false)return false;return del(path).then(function(r){return r!==false;});});
+  }
+  // The name box and Save/Cancel buttons used to edit an area or a location.
+  function editForm(name,extra,text,setText,save){
+    var r=el("div",{"class":"prow form"}),inp=el("input",{type:"text",maxlength:"60"});
+    var stop=function(){noEdit();render();};
+    inp.value=text;
+    inp.addEventListener("input",function(){setText(inp.value);});
+    inp.addEventListener("keydown",function(e){if(e.key==="Enter")save(er);if(e.key==="Escape")stop();});
+    r.appendChild(field("Name",inp));if(extra)r.appendChild(extra);
+    var er=el("div",{"class":"err",role:"alert"}),ac=el("div",{"class":"acts"});
+    ac.appendChild(btn("Save","primary","Save changes to "+name,function(){save(er);}));
+    ac.appendChild(btn("Cancel","keep","Cancel",stop));
+    r.appendChild(er);r.appendChild(ac);
+    setTimeout(function(){if(document.activeElement&&r.contains(document.activeElement))return;inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);},0);
+    return r;
+  }
+  function askForm(name,q,extra,go){
+    var r=el("div",{"class":"prow form"}),er=el("div",{"class":"err",role:"alert"}),ac=el("div",{"class":"acts"});
+    r.appendChild(el("div",{"class":"ask"},q));if(extra)r.appendChild(extra);
+    if(go)ac.appendChild(btn("Delete","danger","Delete "+name,function(){go(er);}));
+    ac.appendChild(btn(go?"Cancel":"OK","keep",go?"Cancel":"OK",function(){noEdit();render();}));
+    r.appendChild(er);r.appendChild(ac);return r;
+  }
+  // One location with its Edit and Delete buttons. Shown on both the Locations and Areas tabs.
+  function locRow(l,note){
+    var mine=items.filter(function(i){return i.loc===l.id;});
+    if(editId===l.id){
+      var as=el("select");areaOptions(as,editArea);
+      as.addEventListener("change",function(){editArea=as.value;});
+      return editForm(l.name,field("Area",as),editText,function(v){editText=v;},function(er){
+        var v=editText.trim().replace(/\s+/g," ");
+        if(!v){er.textContent="Type a name.";return;}
+        if(!editArea){er.textContent="Choose an area.";return;}
+        if(inArea(editArea).some(function(o){return o.id!==l.id&&norm(o.name)===norm(v);})||norm(v)===norm(UNL)){er.textContent="“"+v+"” already exists in "+areaName(editArea)+".";return;}
+        if(v!==l.name||editArea!==areaOf(l)){
+          var to=areaName(editArea);
+          put("locations/"+l.id,{name:v,area:editArea}).then(function(ok){if(ok)$(note).textContent="Saved “"+v+"” in "+to+".";});
+        }
+        noEdit();render();
+      });
+    }
+    if(delLocId===l.id){
+      var ms=null;
+      if(mine.length){
+        ms=el("select");locOptions(ms,delTo);
+        [].forEach.call(ms.querySelectorAll("option"),function(o){if(o.value===l.id)o.remove();});
+        ms.value=delTo;if(ms.selectedIndex<0)ms.value=delTo=UN;
+        ms.addEventListener("change",function(){delTo=ms.value;});
+      }
+      return askForm(l.name,"Delete the location “"+l.name+"”?"+(mine.length?" Its "+count(mine.length,"item")+" will be kept.":""),
+        ms&&field("Move "+(mine.length===1?"the item":"the items")+" to",ms),function(){
+          var to=delTo,where=locName(to);noEdit();
+          moveThenDelete(mine.map(function(i){return ["items/"+i.id,rec(i,{loc:to})];}),"locations/"+l.id)
+            .then(function(ok){if(ok)$(note).textContent="Deleted “"+l.name+"”."+(mine.length?" Moved "+count(mine.length,"item")+" to "+where+".":"");});
+          render();
+        });
+    }
+    var r=el("div",{"class":"prow"}),w=el("div",{"class":"who"});
+    w.appendChild(el("span",{"class":"nm"},l.name));w.appendChild(el("span",{"class":"ct"},count(mine.length,"item")));r.appendChild(w);
+    r.appendChild(btn("Edit","ed","Edit location "+l.name,function(){noEdit();$(note).textContent="";editId=l.id;editText=l.name;editArea=areaOf(l);render();showForm();}));
+    r.appendChild(btn("Delete","rm","Delete location "+l.name,function(){noEdit();$(note).textContent="";delLocId=l.id;delTo=UN;render();showForm();}));
+    return r;
+  }
+  function areaRow(a){
+    var ls=inArea(a.id);
+    if(editAreaId===a.id)return editForm(a.name,null,editAreaText,function(v){editAreaText=v;},function(er){
+      var v=editAreaText.trim().replace(/\s+/g," ");
+      if(!v){er.textContent="Type a name.";return;}
+      if(areas.some(function(o){return o.id!==a.id&&norm(o.name)===norm(v);})){er.textContent="“"+v+"” already exists.";return;}
+      if(v!==a.name)put("areas/"+a.id,{name:v}).then(function(ok){if(ok)$("areaNote").textContent="Saved “"+v+"”.";});
+      noEdit();render();
+    });
+    if(delAreaId===a.id){
+      var others=areas.filter(function(o){return o.id!==a.id;}),sel=null;
+      if(ls.length&&!others.length)return askForm(a.name,"“"+a.name+"” has "+count(ls.length,"location")+" and is your only area. Add another area first, so they have somewhere to go.",null,null);
+      if(ls.length){
+        if(!others.some(function(o){return o.id===delTo;}))delTo="";
+        sel=el("select");sel.appendChild(el("option",{value:""},"Choose an area"));
+        others.forEach(function(o){sel.appendChild(el("option",{value:o.id},o.name));});
+        sel.value=delTo;sel.addEventListener("change",function(){delTo=sel.value;});
+      }
+      return askForm(a.name,"Delete the area “"+a.name+"”?"+(ls.length?" Its "+count(ls.length,"location")+" and their items will be kept.":""),
+        sel&&field("Move "+(ls.length===1?"the location":"the locations")+" to",sel),function(er){
+          if(ls.length&&!delTo){er.textContent="Choose where to move "+(ls.length===1?"the location":"the locations")+".";return;}
+          var to=delTo,where=areaName(to),there=inArea(to);
+          var same=ls.length&&ls.filter(function(l){return there.some(function(o){return norm(o.name)===norm(l.name);});})[0];
+          if(same){er.textContent="Both areas have a location called “"+same.name+"”. Rename one of them first.";return;}
+          noEdit();if(ls.length)openArea=to;
+          moveThenDelete(ls.map(function(l){return ["locations/"+l.id,{name:l.name,area:to}];}),"areas/"+a.id)
+            .then(function(ok){if(ok)$("areaNote").textContent="Deleted “"+a.name+"”."+(ls.length?" Moved "+count(ls.length,"location")+" to "+where+".":"");});
+          render();
+        });
+    }
+    var on=openArea===a.id,r=el("div",{"class":"prow"+(on?" on":"")});
+    var pk=el("button",{type:"button","class":"pick","aria-pressed":String(on),"aria-label":"Show locations in "+a.name});
+    pk.appendChild(el("span",{"class":"nm"},a.name));pk.appendChild(el("span",{"class":"ct"},count(ls.length,"location")));
+    pk.addEventListener("click",function(){noEdit();openArea=a.id;locArea=a.id;$("areaNote").textContent="";render();});
+    r.appendChild(pk);
+    r.appendChild(btn("Edit","ed","Edit area "+a.name,function(){noEdit();$("areaNote").textContent="";editAreaId=a.id;editAreaText=a.name;render();showForm();}));
+    r.appendChild(btn("Delete","rm","Delete area "+a.name,function(){noEdit();$("areaNote").textContent="";delAreaId=a.id;delTo="";render();showForm();}));
+    return r;
   }
   function renderItemsTab(){
     var a=hasArea(itemArea)?itemArea:"", ls=a?inArea(a):[];
@@ -542,7 +618,7 @@ button,select,input{min-height:44px}
   }
   function setTab(t){
     tab=t;msg("");$("itemNote").textContent="";$("areaNote").textContent="";
-    editId=null;editItemId=null;editAreaId=null;delId=null;
+    noEdit();$("locNote").textContent="";editItemId=null;delId=null;
     var p={find:"pFind",areas:"pAreas",locs:"pLocs",items:"pItems",exp:"pExp"};
     for(var k in p)$(p[k]).hidden=k!==t;
     [].forEach.call($("nav").children,function(b){if(b.getAttribute("data-tab")===t)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
@@ -550,56 +626,18 @@ button,select,input{min-height:44px}
   }
   function renderAreas(){
     var box=$("areaChips");box.innerHTML="";
-    areas.forEach(function(a){
-      if(editAreaId===a.id){
-        var ec=el("span",{"class":"chip",style:"flex-wrap:wrap;border-radius:12px;padding:8px"});
-        var inp=el("input",{type:"text",maxlength:"60","aria-label":"New name for "+a.name,style:"width:11em;padding:3px 8px"});
-        inp.value=editAreaText;
-        inp.addEventListener("input",function(){editAreaText=inp.value;});
-        var save=function(){
-          var v=editAreaText.trim().replace(/\s+/g," ");
-          if(!v)return;
-          if(areas.some(function(o){return o.id!==a.id&&norm(o.name)===norm(v);})){$("areaNote").textContent="“"+v+"” already exists.";inp.focus();return;}
-          $("areaNote").textContent="";
-          if(v!==a.name)put("areas/"+a.id,{name:v});
-          editAreaId=null;render();
-        };
-        inp.addEventListener("keydown",function(e){if(e.key==="Enter")save();if(e.key==="Escape"){editAreaId=null;render();}});
-        var sv=el("button",{"aria-label":"Save area name",style:"color:var(--accent)"},"Save");
-        sv.addEventListener("click",save);
-        var cn=el("button",{"aria-label":"Cancel area rename"},"Cancel");
-        cn.addEventListener("click",function(){editAreaId=null;render();});
-        ec.appendChild(inp);ec.appendChild(sv);ec.appendChild(cn);box.appendChild(ec);
-        setTimeout(function(){inp.focus();},0);
-        return;
-      }
-      var c=el("span",{"class":"chip"+(openArea===a.id?" on":"")});
-      var pk=el("button",{type:"button","class":"pick","aria-pressed":String(openArea===a.id),"aria-label":"Show locations in "+a.name},a.name);
-      pk.addEventListener("click",function(){openArea=a.id;locArea=a.id;$("areaNote").textContent="";render();});
-      c.appendChild(pk);
-      var rn=el("button",{"aria-label":"Rename area "+a.name,style:"color:var(--accent)"},"✎");
-      rn.disabled=!canWrite;
-      rn.addEventListener("click",function(){editAreaId=a.id;editAreaText=a.name;render();});
-      var x=el("button",{"aria-label":"Remove area "+a.name},"✕");
-      x.disabled=!canWrite;
-      x.addEventListener("click",function(){
-        var n=inArea(a.id).length;
-        if(n){$("areaNote").textContent=a.name+" still has "+n+(n===1?" location":" locations")+". Move or remove "+(n===1?"it":"them")+" first.";return;}
-        if(!confirm("Remove the area “"+a.name+"”?"))return;
-        $("areaNote").textContent="";del("areas/"+a.id);
-      });
-      c.appendChild(rn);c.appendChild(x);box.appendChild(c);
-    });
+    if(tab==="areas"&&areas.length){
+      var as=el("section",{"class":"loc"});
+      areas.forEach(function(a){as.appendChild(areaRow(a));});
+      box.appendChild(as);
+    }
     var out=$("areaLocs");out.innerHTML="";
-    if(!areas.length)return;
+    if(tab!=="areas"||!areas.length)return;
     if(!hasArea(openArea)){out.appendChild(el("p",{"class":"note"},"Tap an area to see its locations."));return;}
     var ls=inArea(openArea),s=el("section",{"class":"loc"}),h=el("h2",null,areaName(openArea));
     h.appendChild(el("span",null,ls.length+(ls.length===1?" location":" locations")));s.appendChild(h);
     if(!ls.length)s.appendChild(el("div",{"class":"empty"},"No locations here yet. Add one on the Locations tab."));
-    ls.forEach(function(l){
-      var n=items.filter(function(i){return i.loc===l.id;}).length,r=el("div",{"class":"lrow"});
-      r.appendChild(el("span",null,l.name));r.appendChild(el("span",null,n+(n===1?" item":" items")));s.appendChild(r);
-    });
+    ls.forEach(function(l){s.appendChild(locRow(l,"areaNote"));});
     out.appendChild(s);
   }
   function addArea(){
