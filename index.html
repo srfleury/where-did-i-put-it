@@ -397,14 +397,16 @@ button,select,input{min-height:44px}
     if(!canWrite)d.disabled=true;
     d.addEventListener("click",function(){delId=it.id;editItemId=null;render();var k=document.querySelector(".item .keep");if(k){k.focus({preventScroll:true});k.scrollIntoView({block:"nearest"});}});
     row.appendChild(d);
-    // Second line: expiry date, area and location (a dropdown in the A–Z list).
-    var det=el("div",{"class":"det"}),t=el("span",{"class":"t"}),old=it.exp&&it.exp<today();
-    t.appendChild(el("span",old?{"class":"old"}:null,!it.exp?"No expiry":(old?"Expired ":"Expires ")+it.exp));
-    var at=locById(it.loc),where=at&&areaOf(at)?[areaName(at.area)]:[];
-    if(!showMove)where.push(at?at.name:UNL);
-    t.appendChild(document.createTextNode(where.map(function(w){return " · "+w;}).join("")));
-    det.appendChild(t);if(sel)det.appendChild(sel);
-    row.appendChild(det);
+    // Second line, only if needed: the expiry date if there is one, and in the A–Z list the area and location.
+    var at=locById(it.loc),area=showMove&&at&&areaOf(at)?areaName(at.area):"",old=it.exp&&it.exp<today();
+    if(it.exp||sel){
+      var det=el("div",{"class":"det"}),t=el("span",{"class":"t"});
+      if(it.exp)t.appendChild(el("span",old?{"class":"old"}:null,(old?"Expired ":"Expires ")+it.exp));
+      if(area)t.appendChild(document.createTextNode((it.exp?" · ":"")+area));
+      if(t.firstChild)det.appendChild(t);
+      if(sel)det.appendChild(sel);
+      row.appendChild(det);
+    }
     return row;
   }
   function headRow(){
@@ -698,7 +700,7 @@ button,select,input{min-height:44px}
     var hits=items.filter(function(i){return q&&norm(i.name).indexOf(q)>-1;}).sort(function(a,b){return a.name.localeCompare(b.name);});
     var box=$("found");box.hidden=false;box.innerHTML="";
     if(!hits.length){box.textContent="Couldn’t find “"+q+"”.";render();return;}
-    hits.slice(0,8).forEach(function(i,k){if(k)box.appendChild(el("br"));box.appendChild(document.createTextNode(i.name+" → "+locName(i.loc)+" (qty "+i.qty+(i.exp?", expires "+i.exp:", no expiry")+")"));});
+    hits.slice(0,8).forEach(function(i,k){if(k)box.appendChild(el("br"));box.appendChild(document.createTextNode(i.name+" → "+locName(i.loc)+" (qty "+i.qty+(i.exp?", expires "+i.exp:"")+")"));});
     if(hits.length>8)box.appendChild(el("div",{style:"font-size:14px;font-weight:400"},"…and "+(hits.length-8)+" more."));
     // Open the first match's location and highlight it.
     view="loc";$("byLoc").setAttribute("aria-pressed","true");$("byName").setAttribute("aria-pressed","false");
