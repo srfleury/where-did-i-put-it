@@ -18,6 +18,7 @@ Areas (Garage, Trailer) group locations. Four tabs: Find, Items, Areas, Location
 
 ## Expiry dates (Dec 2026)
 Items can have an optional `exp` field, text `yyyy/mm/dd`. The Expiry tab lists items that have one, soonest first. Always save items through `rec(it, changes)`, because `set()` replaces the whole record and would drop the date.
+Two items may share a name only if the extra one has an expiry date no same-named item has (`clash`). Lists then show each one's date under its name.
 
 ## Files
 - `index.html`: the whole app. The original code calls `db.doc(path).set()/delete()` and `db.collection(name).onSnapshot()`. That call shape is kept, and an adapter in a `<script type="module">` maps it to Firestore (SDK 10.12.2, loaded from `www.gstatic.com`). Writes resolve immediately so the UI never waits on the server while offline. The status pill shows "Synced" or "Offline: saved on this phone".

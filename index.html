@@ -80,6 +80,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .fld{display:block;font-size:14px;color:var(--muted);margin-bottom:10px}.fld select{color:var(--ink);font-size:17px}
 #itemNote{margin:2px 0 10px}
 .note input{color:var(--ink)}
+.item .tw{grid-column:1/-1;font-size:13px;color:var(--muted);margin-top:-6px;padding-bottom:3px}
+.item .n small{display:block;font-size:13px;font-weight:400;color:var(--muted)}
 .err{color:var(--warn);font-size:14px;margin-top:4px}
 #pExp table{width:100%;border-collapse:collapse;line-height:1.3;font-size:15px}
 #pExp th{font-size:13px;text-align:left;color:var(--muted);background:var(--chip)}
@@ -278,10 +280,19 @@ button,select,input{min-height:44px}
   }
   function autoSlash(inp){if(inp.selectionStart===inp.value.length){var v=slashes(inp.value);if(v!==inp.value)inp.value=v;}}
   function today(){var t=new Date();return t.getFullYear()+"/"+("0"+(t.getMonth()+1)).slice(-2)+"/"+("0"+t.getDate()).slice(-2);}
+  // Same-named items are allowed only if each extra one has its own expiry date. Returns the item that is in the way, if any.
+  function clash(name,ex,skip){return items.filter(function(o){return o.id!==skip&&norm(o.name)===norm(name)&&(!ex||o.exp===ex);})[0];}
+  function clashMsg(o,ex){
+    return ex?"“"+o.name+"” expiring "+ex+" is already in your list ("+locName(o.loc)+"). Use a different expiry date, or change the quantity of that one."
+      :"“"+o.name+"” is already in your list ("+locName(o.loc)+"). To have another one, enter an expiry date that’s different from the others.";
+  }
+  // The expiry date (or "No expiry date") when another item has the same name, so they can be told apart.
+  function twinNote(it){return clash(it.name,"",it.id)?(it.exp?"Expires "+it.exp:"No expiry date"):"";}
+  function byItem(a,b){return norm(a.name).localeCompare(norm(b.name))||(a.exp||"9").localeCompare(b.exp||"9");}
   function renderExp(){
     var box=$("expList");box.innerHTML="";
     if(tab!=="exp")return;
-    var ls=items.filter(function(i){return i.exp;}).sort(function(a,b){return a.exp<b.exp?-1:a.exp>b.exp?1:a.name.localeCompare(b.name);});
+    var ls=items.filter(function(i){return i.exp;}).sort(function(a,b){return a.exp<b.exp?-1:a.exp>b.exp?1:byItem(a,b);});
     var s=el("section",{"class":"loc"}),h=el("h2",null,"Expiry dates");
     h.appendChild(el("span",null,ls.length+(ls.length===1?" item":" items")));s.appendChild(h);box.appendChild(s);
     if(!ls.length){s.appendChild(el("div",{"class":"empty"},"No items have an expiry date yet. Add one on the Items tab, or tap ✎ next to an item."));return;}
@@ -305,6 +316,7 @@ button,select,input{min-height:44px}
     inArea("").concat([{id:UN,name:UNL}]).forEach(function(l){add(sel,l);});
   }
   function itemRow(it,showMove){
+    var twin=twinNote(it),label=it.name+(twin?", "+twin:"");
     var row=el("div",{"class":"item","data-id":it.id});
     var left=el("div");
     if(editItemId===it.id){
@@ -317,8 +329,8 @@ button,select,input{min-height:44px}
         var ex=readExp(editItemExp);
         if(ex===null){er.textContent=EXP_BAD;xi.focus();return;}
         if(v===it.name&&editItemLoc===it.loc&&ex===it.exp){editItemId=null;render();return;}
-        var dup=items.filter(function(o){return o.id!==it.id&&norm(o.name)===norm(v);})[0];
-        if(dup){msg("“"+dup.name+"” is already in your list ("+locName(dup.loc)+"). Duplicates aren’t allowed.");inp.focus();return;}
+        var dup=(norm(v)!==norm(it.name)||ex!==it.exp)&&clash(v,ex,it.id);
+        if(dup){er.textContent=clashMsg(dup,ex);xi.focus();return;}
         msg("");
         put("items/"+it.id,rec(it,{name:v,loc:editItemLoc,exp:ex}));
         editItemId=null;render();
@@ -343,7 +355,8 @@ button,select,input{min-height:44px}
       setTimeout(function(){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);},0);
     } else {
       var nm=el("div",{"class":"n"},it.name);
-      var rn=el("button",{"aria-label":"Edit "+it.name,style:"color:var(--accent);border:0;background:transparent;padding:0 8px"},"✎");
+      if(twin&&!showMove)nm.appendChild(el("small",null,twin));
+      var rn=el("button",{"aria-label":"Edit "+label,style:"color:var(--accent);border:0;background:transparent;padding:0 8px"},"✎");
       if(!canWrite)rn.disabled=true;
       rn.addEventListener("click",function(){editItemId=it.id;editItemText=it.name;editItemExp=it.exp;editItemLoc=homeOf(it);render();});
       left.className="one";
@@ -355,9 +368,9 @@ button,select,input{min-height:44px}
     if(showMove)row.classList.add("mv");
     if(it.qty===0)row.classList.add("zero");
     var qc=el("div",{"class":"qc"});
-    var mn=el("button",{"aria-label":"One less "+it.name},"−");
+    var mn=el("button",{"aria-label":"One less "+label},"−");
     var qv=el("span",{"aria-label":"Quantity "+it.qty},String(it.qty));
-    var pl=el("button",{"aria-label":"One more "+it.name},"+");
+    var pl=el("button",{"aria-label":"One more "+label},"+");
     if(!canWrite){mn.disabled=true;pl.disabled=true;}
     if(it.qty<=0)mn.disabled=true;
     var bump=function(d){var nq=Math.max(0,it.qty+d);if(nq===it.qty)return;it.qty=nq;put("items/"+it.id,rec(it));render();};
@@ -366,7 +379,7 @@ button,select,input{min-height:44px}
     qc.appendChild(mn);qc.appendChild(qv);qc.appendChild(pl);
     row.appendChild(qc);
     if(showMove){
-      var sel=el("select",{"aria-label":"Move "+it.name});
+      var sel=el("select",{"aria-label":"Move "+label});
       locOptions(sel,homeOf(it));
       if(!canWrite)sel.disabled=true;
       sel.addEventListener("change",function(){put("items/"+it.id,rec(it,{loc:sel.value}));});
@@ -375,11 +388,12 @@ button,select,input{min-height:44px}
       if(at&&areaOf(at))mvBox.appendChild(el("div",{"class":"ar"},areaName(at.area)));
       row.appendChild(mvBox);
     }
-    var d=el("button",{"class":"del","aria-label":"Delete "+it.name});
+    var d=el("button",{"class":"del","aria-label":"Delete "+label});
     d.appendChild(el("span",{"class":"full"},"Delete"));d.appendChild(el("span",{"class":"short"},"✕"));
     if(!canWrite)d.disabled=true;
-    d.addEventListener("click",function(){if(confirm("Delete “"+it.name+"”? This removes it from every phone."))del("items/"+it.id);});
+    d.addEventListener("click",function(){if(confirm("Delete “"+it.name+"”"+(twin?" ("+twin+")":"")+"? This removes it from every phone."))del("items/"+it.id);});
     row.appendChild(d);
+    if(twin&&showMove)row.appendChild(el("div",{"class":"tw"},twin));
     return row;
   }
   function headRow(showMove){
@@ -400,7 +414,7 @@ button,select,input{min-height:44px}
     });
     var list=$("list");list.innerHTML="";
     $("pickWrap").style.display=(view==="loc"&&!q&&items.length)?"":"none";
-    var byName=function(a,b){return a.name.localeCompare(b.name);};
+    var byName=byItem;
     if(tab!=="find"){/* the Find list is hidden */}
     else if(!items.length){list.appendChild(el("div",{"class":"empty"},"No items yet. Add your first one on the Items tab."));}
     else if(!shown.length){list.appendChild(el("div",{"class":"empty"},"No items match “"+$("search").value+"”."));}
@@ -507,7 +521,7 @@ button,select,input{min-height:44px}
     if(tab!=="items")return;
     if(a&&!ls.length){box.appendChild(el("div",{"class":"empty"},"No locations in "+areaName(a)+" yet. Add one on the Locations tab first."));return;}
     if(!cur)return;
-    var here=items.filter(function(i){return i.loc===cur.id;}).sort(function(x,y){return x.name.localeCompare(y.name);});
+    var here=items.filter(function(i){return i.loc===cur.id;}).sort(byItem);
     var s=el("section",{"class":"loc"}),h=el("h2",null,cur.name);
     h.appendChild(el("span",null,here.length+(here.length===1?" item":" items")));s.appendChild(h);
     if(here.length)s.appendChild(headRow(false));else s.appendChild(el("div",{"class":"empty"},"Nothing here yet."));
@@ -597,13 +611,13 @@ button,select,input{min-height:44px}
     if(!$("itemArea").value){msg("Choose an area first.");$("itemArea").focus();return;}
     if(!to){msg(inArea($("itemArea").value).length?"Choose a location first.":"This area has no locations yet. Add one on the Locations tab first.");return;}
     if(!n){msg("Type the item’s name.");$("name").focus();return;}
-    var same=items.filter(function(i){return norm(i.name)===norm(n);})[0];
-    if(same){msg("“"+same.name+"” is already in your list ("+locName(same.loc)+"). Duplicates aren’t allowed; move or delete the existing one instead.");$("name").focus();return;}
     var ex=readExp($("exp").value);
     if(ex===null){msg(EXP_BAD);$("exp").focus();return;}
+    var same=clash(n,ex);
+    if(same){msg(clashMsg(same,ex));$("exp").focus();return;}
     msg("");
     var qv0=parseInt($("qty").value,10);var qty=isNaN(qv0)?1:Math.max(0,qv0);
-    var newId=keyFor(n);
+    var newId=keyFor(ex?n+" "+ex:n);
     if(items.some(function(i){return i.id===newId;}))newId=uid(); // an id left behind by a renamed item
     var where=locName(to);
     put("items/"+newId,rec({name:n,loc:to,qty:qty,exp:ex})).then(function(ok){if(ok)$("itemNote").textContent="Added “"+n+"” to "+where+(ex?", expiring "+ex:"")+".";});
@@ -671,7 +685,7 @@ button,select,input{min-height:44px}
     var hits=items.filter(function(i){return q&&norm(i.name).indexOf(q)>-1;}).sort(function(a,b){return a.name.localeCompare(b.name);});
     var box=$("found");box.hidden=false;box.innerHTML="";
     if(!hits.length){box.textContent="Couldn’t find “"+q+"”.";render();return;}
-    hits.slice(0,8).forEach(function(i,k){if(k)box.appendChild(el("br"));box.appendChild(document.createTextNode(i.name+" → "+locName(i.loc)+(i.qty>1?" (qty "+i.qty+")":"")));});
+    hits.slice(0,8).forEach(function(i,k){if(k)box.appendChild(el("br"));box.appendChild(document.createTextNode(i.name+" → "+locName(i.loc)+(twinNote(i)?", "+twinNote(i).toLowerCase():"")+(i.qty>1?" (qty "+i.qty+")":"")));});
     if(hits.length>8)box.appendChild(el("div",{style:"font-size:14px;font-weight:400"},"…and "+(hits.length-8)+" more."));
     // Open the first match's location and highlight it.
     view="loc";$("byLoc").setAttribute("aria-pressed","true");$("byName").setAttribute("aria-pressed","false");
